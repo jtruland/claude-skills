@@ -133,6 +133,30 @@ position with a fresh `ChannelID`, its `tabChannelGroup` rows, a `tabP25TCallAle
 per `ChannelID`, and **all eight** `tabReceivingMode_NewG4` rows (`CurrentMode = 16` for the
 live positions, `0` for the rest).
 
+### Zone order is row order, not `ZoneNo`
+
+⚠️ **The CPS lists zones in the physical row order of `tabZone_New` and ignores `ZoneNo`.**
+Appending a row with `ZoneNo = 2` and renumbering the rest loads fine — and shows the new zone
+**last**. When a zone is dragged in the CPS and saved, it rewrites `tabZone_New` in display
+order and leaves every `ZoneNo` as it found it, so the two can disagree without harm. No
+other table was reordered by that save, so the row order of the knob, receive-mode and
+security tables does not appear to matter.
+
+To place a zone, rebuild the table in the wanted order (SQLite 2 accepts this):
+
+```sql
+BEGIN;
+CREATE TEMP TABLE z AS SELECT * FROM tabZone_New;
+DELETE FROM tabZone_New;
+INSERT INTO tabZone_New SELECT * FROM z ORDER BY ZoneNo+0;   -- or any explicit order
+DROP TABLE z;
+COMMIT;
+```
+
+That produces the right row order and passes `integrity_check`, but a file built this way
+has not yet been loaded in the CPS — the observed fix so far is the CPS's own reorder. Keep
+`ZoneNo` consistent with the order anyway; it costs nothing.
+
 ### Restricting a zone to particular sites
 
 ⚠️ **There is no per-zone site table** — the codeplug database's entire schema contains the
